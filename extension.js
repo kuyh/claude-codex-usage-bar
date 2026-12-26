@@ -75,7 +75,7 @@ async function codex() {
     path.join(bin, dir, 'codex' + EXE),
     ['app-server'],
     [
-      { id: 1, method: 'initialize', params: { clientInfo: { name: 'claude-codex-usage-bar', version: '0.2.1' } } },
+      { id: 1, method: 'initialize', params: { clientInfo: { name: 'claude-codex-usage-bar', version: '0.3.0' } } },
       { method: 'initialized' },
       { id: 2, method: 'account/rateLimits/read' },
     ],
