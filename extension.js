@@ -7,6 +7,7 @@ const path = require('path');
 const REFRESH_MS = 5 * 60 * 1000;
 const TIMEOUT_MS = 30 * 1000;
 const WARN_LEFT_PERCENT = 10;
+const LOW_LEFT_PERCENT = 30;
 const EXE = process.platform === 'win32' ? '.exe' : '';
 
 const running = new Set();
@@ -96,19 +97,44 @@ function timeLeft(date) {
 
 const percentLeft = (w) => Math.max(0, 100 - Math.round(w.percent));
 
+const colored = (color, text) => `<span style="color:var(--vscode-${color});">${text}</span>`;
+
+// One tooltip table row: icon, window, colored bar, percent left, percent used, reset time.
+function row(icon, w) {
+  const left = percentLeft(w);
+  const color = left <= WARN_LEFT_PERCENT ? 'charts-red' : left <= LOW_LEFT_PERCENT ? 'charts-yellow' : 'charts-green';
+  const filled = left > 0 ? Math.max(1, Math.round(left / 10)) : 0;
+  // Both parts use the same character, so bars line up in any font.
+  const bar = colored(color, '█'.repeat(filled)) + colored('disabledForeground', '█'.repeat(10 - filled));
+  const resets = w.resets
+    ? `${timeLeft(w.resets)} (${w.resets.toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })})`
+    : '–';
+  const used = colored('descriptionForeground', `${Math.round(w.percent)}% used`);
+  return `| ${icon} ${w.label} | ${bar} | **${left}%** left | ${used} | ${resets} |\n`;
+}
+
+function buildTooltip(parts) {
+  // isTrusted stays off, so command links cannot run; VS Code sanitizes the HTML.
+  const tooltip = new vscode.MarkdownString('', true);
+  tooltip.supportHtml = true;
+  const rows = parts.map((p) => p.rows).join('');
+  if (rows) tooltip.appendMarkdown(`| | | | | Resets in |\n|:--|:--|--:|--:|:--|\n${rows}\n`);
+  for (const p of parts) if (p.error) tooltip.appendText(`${p.error}\n\n`);
+  tooltip.appendMarkdown(`\n${colored('descriptionForeground', `Updated ${new Date().toLocaleTimeString()} · Click to refresh`)}`);
+  return tooltip;
+}
+
 async function describe(name, icon, read) {
   try {
     const windows = await read();
     if (!windows.length) throw new Error('no usage data (are you signed in?)');
     return {
       text: `${icon} ${windows.map((w) => `${percentLeft(w)}%` + (w.resets ? `(${timeLeft(w.resets)})` : '')).join(' / ')}`,
-      detail: windows.map((w) =>
-        `${name} ${w.label}: ${percentLeft(w)}% left` +
-        (w.resets ? `, resets ${w.resets.toLocaleString()}` : '')).join('\n'),
+      rows: windows.map((w) => row(icon, w)).join(''),
       warn: windows.some((w) => percentLeft(w) <= WARN_LEFT_PERCENT),
     };
   } catch (e) {
-    return { text: `${icon} –`, detail: `${name}: ${e.message}`, warn: false };
+    return { text: `${icon} –`, rows: '', error: `${name}: ${e.message}`, warn: false };
   }
 }
 
@@ -126,7 +152,7 @@ function activate(context) {
     const parts = await Promise.all([describe('Claude', '$(claude)', claude), describe('Codex', '$(openai)', codex)]);
     busy = false;
     item.text = parts.map((p) => p.text).join('  ');
-    item.tooltip = [...parts.map((p) => p.detail), `Updated ${new Date().toLocaleTimeString()}. Click to refresh.`].join('\n\n');
+    item.tooltip = buildTooltip(parts);
     item.backgroundColor = parts.some((p) => p.warn)
       ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
   };
