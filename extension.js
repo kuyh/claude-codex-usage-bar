@@ -6,7 +6,7 @@ const path = require('path');
 
 const REFRESH_MS = 5 * 60 * 1000;
 const TIMEOUT_MS = 30 * 1000;
-const WARN_PERCENT = 90;
+const WARN_LEFT_PERCENT = 10;
 const EXE = process.platform === 'win32' ? '.exe' : '';
 
 const running = new Set();
@@ -74,7 +74,7 @@ async function codex() {
     path.join(bin, dir, 'codex' + EXE),
     ['app-server'],
     [
-      { id: 1, method: 'initialize', params: { clientInfo: { name: 'claude-codex-usage-bar', version: '0.1.0' } } },
+      { id: 1, method: 'initialize', params: { clientInfo: { name: 'claude-codex-usage-bar', version: '0.2.0' } } },
       { method: 'initialized' },
       { id: 2, method: 'account/rateLimits/read' },
     ],
@@ -87,19 +87,29 @@ async function codex() {
   });
 }
 
-async function describe(name, read) {
+// Time until reset, e.g. "6d20h", "3h" or "45m".
+function timeLeft(date) {
+  const minutes = Math.max(0, Math.ceil((date - Date.now()) / 60000));
+  const hours = Math.floor(minutes / 60);
+  if (hours >= 24) return `${Math.floor(hours / 24)}d${hours % 24}h`;
+  return hours ? `${hours}h` : `${minutes}m`;
+}
+
+const percentLeft = (w) => Math.max(0, 100 - Math.round(w.percent));
+
+async function describe(name, icon, read) {
   try {
     const windows = await read();
     if (!windows.length) throw new Error('no usage data (are you signed in?)');
     return {
-      text: `${name} ${windows.map((w) => `${Math.round(w.percent)}%`).join('/')}`,
+      text: `${icon} ${windows.map((w) => `${percentLeft(w)}%` + (w.resets ? `(${timeLeft(w.resets)})` : '')).join(' / ')}`,
       detail: windows.map((w) =>
-        `${name} ${w.label}: ${Math.round(w.percent)}% used` +
+        `${name} ${w.label}: ${percentLeft(w)}% left` +
         (w.resets ? `, resets ${w.resets.toLocaleString()}` : '')).join('\n'),
-      warn: windows.some((w) => w.percent >= WARN_PERCENT),
+      warn: windows.some((w) => percentLeft(w) <= WARN_LEFT_PERCENT),
     };
   } catch (e) {
-    return { text: `${name} –`, detail: `${name}: ${e.message}`, warn: false };
+    return { text: `${icon} –`, detail: `${name}: ${e.message}`, warn: false };
   }
 }
 
@@ -107,16 +117,16 @@ function activate(context) {
   const item = vscode.window.createStatusBarItem('usage', vscode.StatusBarAlignment.Right, 100);
   item.name = 'Claude + Codex Usage';
   item.command = 'claudeCodexUsage.refresh';
-  item.text = 'Claude … | Codex …';
+  item.text = '$(claude) …  $(openai) …';
   item.show();
 
   let busy = false;
   const refresh = async () => {
     if (busy) return;
     busy = true;
-    const parts = await Promise.all([describe('Claude', claude), describe('Codex', codex)]);
+    const parts = await Promise.all([describe('Claude', '$(claude)', claude), describe('Codex', '$(openai)', codex)]);
     busy = false;
-    item.text = parts.map((p) => p.text).join(' | ');
+    item.text = parts.map((p) => p.text).join('  ');
     item.tooltip = [...parts.map((p) => p.detail), `Updated ${new Date().toLocaleTimeString()}. Click to refresh.`].join('\n\n');
     item.backgroundColor = parts.some((p) => p.warn)
       ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;

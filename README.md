@@ -3,10 +3,10 @@
 Shows your Claude Code and Codex usage limits together in the VS Code status bar:
 
 ```
-Claude 40%/6% | Codex 6%/1%
+(Claude icon) 56%(3h) / 94%(6d20h)  (OpenAI icon) 94%(1h) / 99%(6d20h)
 ```
 
-The numbers are the percentage **used**, normally in the 5-hour window and then the weekly window. Hover for reset times and click to refresh. It updates every 5 minutes, and the background changes color at 90%.
+Each number is the percentage **left**, with the time until it resets in parentheses: normally the 5-hour window, then the weekly window. Hover for reset times and click to refresh. It updates every 5 minutes, and the background changes color when 10% or less is left.
 
 ## Requirements
 
