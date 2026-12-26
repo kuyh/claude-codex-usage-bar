@@ -1,0 +1,19 @@
+{
+  "name": "claude-codex-usage-bar",
+  "displayName": "Claude + Codex Usage Bar",
+  "description": "Shows Claude Code and Codex usage limits together in the status bar. No token access, no dependencies.",
+  "version": "0.1.0",
+  "publisher": "kuyh",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/kuyh/claude-codex-usage-bar.git" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Other"],
+  "keywords": ["claude", "codex", "usage", "status bar"],
+  "main": "./extension.js",
+  "files": ["extension.js", "LICENSE"],
+  "activationEvents": ["onStartupFinished"],
+  "capabilities": { "untrustedWorkspaces": { "supported": true }, "virtualWorkspaces": true },
+  "contributes": {
+    "commands": [{ "command": "claudeCodexUsage.refresh", "title": "Claude + Codex Usage: Refresh" }]
+  }
+}
