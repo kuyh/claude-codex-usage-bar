@@ -74,7 +74,7 @@ async function codex() {
     path.join(bin, dir, 'codex' + EXE),
     ['app-server'],
     [
-      { id: 1, method: 'initialize', params: { clientInfo: { name: 'claude-codex-usage-bar', version: '0.2.0' } } },
+      { id: 1, method: 'initialize', params: { clientInfo: { name: 'claude-codex-usage-bar', version: '0.2.1' } } },
       { method: 'initialized' },
       { id: 2, method: 'account/rateLimits/read' },
     ],
@@ -87,12 +87,11 @@ async function codex() {
   });
 }
 
-// Time until reset, e.g. "6d20h", "3h" or "45m".
+// Time until reset, e.g. "6.8d", "2.8h" or "45m".
 function timeLeft(date) {
   const minutes = Math.max(0, Math.ceil((date - Date.now()) / 60000));
-  const hours = Math.floor(minutes / 60);
-  if (hours >= 24) return `${Math.floor(hours / 24)}d${hours % 24}h`;
-  return hours ? `${hours}h` : `${minutes}m`;
+  if (minutes >= 24 * 60) return `${(minutes / (24 * 60)).toFixed(1)}d`;
+  return minutes >= 60 ? `${(minutes / 60).toFixed(1)}h` : `${minutes}m`;
 }
 
 const percentLeft = (w) => Math.max(0, 100 - Math.round(w.percent));
